@@ -4,10 +4,16 @@ namespace SeQura\Core\BusinessLogic\WebhookAPI\Controller;
 
 use SeQura\Core\BusinessLogic\AdminAPI\Response\Response;
 use SeQura\Core\BusinessLogic\Domain\Webhook\Models\Webhook;
+use SeQura\Core\BusinessLogic\Webhook\Exceptions\InvalidSignatureException;
+use SeQura\Core\BusinessLogic\Webhook\Exceptions\InvalidStateException;
+use SeQura\Core\BusinessLogic\Webhook\Exceptions\OrderNotFoundException;
 use SeQura\Core\BusinessLogic\Webhook\Handler\WebhookHandler;
 use SeQura\Core\BusinessLogic\Webhook\Validator\WebhookValidator;
 use SeQura\Core\BusinessLogic\WebhookAPI\Response\WebhookErrorResponse;
 use SeQura\Core\BusinessLogic\WebhookAPI\Response\WebhookSuccessResponse;
+use SeQura\Core\BusinessLogic\WebhookAPI\Response\WebhookValidationErrorResponse;
+use SeQura\Core\Infrastructure\Logger\LogContextData;
+use SeQura\Core\Infrastructure\Logger\Logger;
 
 /**
  * Class WebhookController
@@ -55,12 +61,49 @@ class WebhookController
     {
         try {
             $webhook = Webhook::fromArray($payload);
+        } catch (\Throwable $e) {
+            $this->tryLogValidationFailure($e);
+
+            return new WebhookValidationErrorResponse(new \InvalidArgumentException('Invalid webhook payload.', 400, $e));
+        }
+
+        try {
             $this->validator->validate($webhook);
+        } catch (OrderNotFoundException | InvalidSignatureException | InvalidStateException $e) {
+            return new WebhookValidationErrorResponse($e);
+        } catch (\Throwable $e) {
+            $this->tryLogValidationFailure($e);
+
+            return new WebhookValidationErrorResponse(new \RuntimeException('Webhook validation failed.', 0, $e));
+        }
+
+        try {
             $this->handler->handle($webhook);
         } catch (\Exception $e) {
             return new WebhookErrorResponse($e);
         }
 
         return new WebhookSuccessResponse();
+    }
+
+    /**
+     * @param \Throwable $e
+     *
+     * @return void
+     */
+    protected function tryLogValidationFailure(\Throwable $e): void
+    {
+        try {
+            Logger::logWarning(
+                'Webhook validation failed.',
+                'Core',
+                [
+                    new LogContextData('message', $e->getMessage()),
+                    new LogContextData('type', \get_class($e)),
+                    new LogContextData('code', $e->getCode()),
+                ]
+            );
+        } catch (\Throwable $loggingFailure) {
+        }
     }
 }

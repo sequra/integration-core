@@ -11,4 +11,11 @@ use SeQura\Core\BusinessLogic\AdminAPI\Response\ErrorResponse;
  */
 class WebhookErrorResponse extends ErrorResponse
 {
+    /**
+     * @return bool
+     */
+    public function isValidationError(): bool
+    {
+        return false;
+    }
 }
