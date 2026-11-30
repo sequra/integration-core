@@ -6,13 +6,14 @@ use SeQura\Core\BusinessLogic\Domain\Checkout\Services\CheckoutService;
 use SeQura\Core\BusinessLogic\Domain\Connection\Exceptions\BadMerchantIdException;
 use SeQura\Core\BusinessLogic\Domain\Connection\Exceptions\WrongCredentialsException;
 use SeQura\Core\BusinessLogic\Domain\CountryConfiguration\Exceptions\FailedToRetrieveSellingCountriesException;
+use SeQura\Core\BusinessLogic\Domain\CountryConfiguration\Models\CountryConfiguration;
 use SeQura\Core\BusinessLogic\Domain\CountryConfiguration\Services\CountryConfigurationService;
-use SeQura\Core\BusinessLogic\Domain\ExpressCheckout\Models\ExpressCheckoutForm;
 use SeQura\Core\BusinessLogic\Domain\ExpressCheckout\Models\ExpressCheckoutSettings;
 use SeQura\Core\BusinessLogic\Domain\ExpressCheckout\RepositoryContracts\ExpressCheckoutSettingsRepositoryInterface;
 use SeQura\Core\BusinessLogic\Domain\Order\Builders\CreateOrderRequestBuilder;
 use SeQura\Core\BusinessLogic\Domain\Order\Builders\PrebuiltCreateOrderRequestBuilder;
 use SeQura\Core\BusinessLogic\Domain\Order\Exceptions\InvalidUrlException;
+use SeQura\Core\BusinessLogic\Domain\Order\Models\SeQuraForm;
 use SeQura\Core\BusinessLogic\Domain\Order\Service\OrderService;
 use SeQura\Core\BusinessLogic\Domain\Connection\Exceptions\ConnectionDataNotFoundException;
 use SeQura\Core\BusinessLogic\Domain\Connection\Exceptions\CredentialsNotFoundException;
@@ -134,7 +135,7 @@ class ExpressCheckoutService
             return false;
         }
 
-        $merchantId = $this->countryConfigurationService->getMerchantIdForCountry($shippingCountry);
+        $merchantId = $this->resolveMerchantId($shippingCountry);
         if ($merchantId === null) {
             return false;
         }
@@ -188,7 +189,7 @@ class ExpressCheckoutService
      * configured countries first. An unsupported country is an expected shopper state, not an
      * error, so it returns null instead of the solicit failing on the missing merchant.
      *
-     * @return ExpressCheckoutForm|null Null when the country check is enabled and the delivery country has
+     * @return SeQuraForm|null Null when the country check is enabled and the delivery country has
      * no configured merchant.
      *
      * @throws HttpRequestException
@@ -197,15 +198,13 @@ class ExpressCheckoutService
      * @throws InvalidUrlException
      * @throws FailedToRetrieveSellingCountriesException
      */
-    public function solicit(CreateOrderRequestBuilder $builder, bool $checkCountry = false): ?ExpressCheckoutForm
+    public function solicit(CreateOrderRequestBuilder $builder, bool $checkCountry = false): ?SeQuraForm
     {
         $createOrderRequest = $builder->build();
 
         if (
             $checkCountry &&
-            $this->countryConfigurationService->getMerchantIdForCountry(
-                $createOrderRequest->getDeliveryAddress()->getCountryCode()
-            ) === null
+            $this->resolveMerchantId($createOrderRequest->getDeliveryAddress()->getCountryCode()) === null
         ) {
             return null;
         }
@@ -213,5 +212,27 @@ class ExpressCheckoutService
         return $this->orderService->solicitExpressCheckoutForm(
             new PrebuiltCreateOrderRequestBuilder($createOrderRequest)
         );
+    }
+
+    /**
+     * @param string $countryCode
+     *
+     * @return ?string
+     *
+     * @throws FailedToRetrieveSellingCountriesException
+     */
+    private function resolveMerchantId(string $countryCode): ?string
+    {
+        $configurations = $this->countryConfigurationService->getCountryConfiguration() ?? [];
+        foreach ($configurations as $configuration) {
+            /**
+             * @var CountryConfiguration $configuration
+             */
+            if ($configuration->getCountryCode() === $countryCode) {
+                return $configuration->getMerchantId();
+            }
+        }
+
+        return null;
     }
 }

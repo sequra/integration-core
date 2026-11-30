@@ -21,8 +21,7 @@ interface ConnectionDataRepositoryInterface
     public function getConnectionDataByDeploymentId(string $deployment): ?ConnectionData;
 
     /**
-     * Insert/update ConnectionData for current store context. An update whose model carries no
-     * integration id keeps the one already stored for the deployment.
+     * Insert/update ConnectionData for current store context.
      *
      * @param ConnectionData $connectionData
      *

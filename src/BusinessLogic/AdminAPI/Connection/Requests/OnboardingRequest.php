@@ -14,11 +14,20 @@ class OnboardingRequest extends Request
     protected $connectionRequests;
 
     /**
-     * @param ConnectionRequest[] $connectionRequests
+     * @var bool $sendStatisticalData
      */
-    public function __construct(array $connectionRequests)
-    {
+    protected $sendStatisticalData;
+
+    /**
+     * @param ConnectionRequest[] $connectionRequests
+     * @param bool $sendStatisticalData
+     */
+    public function __construct(
+        array $connectionRequests,
+        bool $sendStatisticalData
+    ) {
         $this->connectionRequests = $connectionRequests;
+        $this->sendStatisticalData = $sendStatisticalData;
     }
 
     /**
@@ -36,6 +45,6 @@ class OnboardingRequest extends Request
             $connections[] = $connectionRequest->transformToDomainModel();
         }
 
-        return new OnboardingData($connections);
+        return new OnboardingData($connections, $this->sendStatisticalData);
     }
 }

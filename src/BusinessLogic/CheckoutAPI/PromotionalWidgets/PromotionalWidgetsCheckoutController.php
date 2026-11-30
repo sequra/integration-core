@@ -57,8 +57,7 @@ class PromotionalWidgetsCheckoutController
     }
 
     /**
-     * Returns available widget for cart page, none when the cart holds a product SeQura is not
-     * offered for.
+     * Returns available widget for cart page
      *
      * @param PromotionalWidgetsCheckoutRequest $request
      *
@@ -71,10 +70,9 @@ class PromotionalWidgetsCheckoutController
      */
     public function getAvailableWidgetForCartPage(PromotionalWidgetsCheckoutRequest $request): GetWidgetsCheckoutResponse
     {
-        $isSupported = $this->checkoutValidationService->isCartWidgetSupported(
+        $isSupported = $this->checkoutValidationService->isWidgetSupported(
             $request->getCurrentCurrency(),
-            $request->getCurrentIpAddress(),
-            $request->getProductIds()
+            $request->getCurrentIpAddress()
         );
         if (!$isSupported) {
             return new GetWidgetsCheckoutResponse([]);

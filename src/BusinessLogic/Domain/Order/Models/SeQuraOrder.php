@@ -50,9 +50,7 @@ class SeQuraOrder extends Entity
         'customer',
         'platform',
         'gui',
-        'paymentMethod',
-        'rejectedOrderTotal',
-        'solicitedAt'
+        'paymentMethod'
     ];
 
     /**
@@ -134,16 +132,6 @@ class SeQuraOrder extends Entity
      * @var PaymentMethod|null Payment method
      */
     protected $paymentMethod;
-
-    /**
-     * @var int What the refused update totalled, in minor units, 0 once SeQura holds what the shop has
-     */
-    protected $rejectedOrderTotal = 0;
-
-    /**
-     * @var int|null When the order was last solicited, as a timestamp, or null for an order stored before it was kept
-     */
-    protected $solicitedAt;
 
     /**
      * @inheritDoc
@@ -606,64 +594,5 @@ class SeQuraOrder extends Entity
     public function setPaymentMethod(?PaymentMethod $paymentMethod): void
     {
         $this->paymentMethod = $paymentMethod;
-    }
-
-    /**
-     * Returns what both carts total, in minor units.
-     *
-     * @return int
-     */
-    public function getOrderTotalWithTax(): int
-    {
-        return ($this->shippedCart ? $this->shippedCart->getOrderTotalWithTax() : 0)
-            + ($this->unshippedCart ? $this->unshippedCart->getOrderTotalWithTax() : 0);
-    }
-
-    /**
-     * Returns what the update SeQura refused totalled, in minor units, or 0 when it accepted the last one.
-     *
-     * @return int
-     */
-    public function getRejectedOrderTotal(): int
-    {
-        return $this->rejectedOrderTotal;
-    }
-
-    /**
-     * Sets what the update SeQura refused totalled, in minor units.
-     *
-     * @param int $rejectedOrderTotal
-     *
-     * @return SeQuraOrder
-     */
-    public function setRejectedOrderTotal(int $rejectedOrderTotal): SeQuraOrder
-    {
-        $this->rejectedOrderTotal = $rejectedOrderTotal;
-
-        return $this;
-    }
-
-    /**
-     * Returns when the order was last solicited, as a timestamp, or null for an order stored before it was kept.
-     *
-     * @return int|null
-     */
-    public function getSolicitedAt(): ?int
-    {
-        return $this->solicitedAt;
-    }
-
-    /**
-     * Sets when the order was last solicited, as a timestamp.
-     *
-     * @param int $solicitedAt
-     *
-     * @return SeQuraOrder
-     */
-    public function setSolicitedAt(int $solicitedAt): SeQuraOrder
-    {
-        $this->solicitedAt = $solicitedAt;
-
-        return $this;
     }
 }

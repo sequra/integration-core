@@ -2,11 +2,6 @@
 
 namespace SeQura\Core\BusinessLogic\Domain\UIState\Services;
 
-use SeQura\Core\BusinessLogic\Domain\Connection\Exceptions\WrongCredentialsException;
-use SeQura\Core\BusinessLogic\Domain\Connection\Exceptions\BadMerchantIdException;
-use SeQura\Core\Infrastructure\Http\Exceptions\HttpRequestException;
-use SeQura\Core\Infrastructure\Logger\Logger;
-use SeQura\Core\Infrastructure\Logger\LogContextData;
 use Exception;
 use SeQura\Core\BusinessLogic\Domain\Connection\RepositoryContracts\ConnectionDataRepositoryInterface;
 use SeQura\Core\BusinessLogic\Domain\Connection\Services\ConnectionService;
@@ -72,27 +67,15 @@ class UIStateService
             return true;
         }
 
-        $isConfigured = $this->widgetSettingsRepository->getWidgetSettings() !== null;
-
-        foreach ($allConnectionSettings as $connectionSetting) {
-            try {
-                $this->connectionService->refreshCredentials($connectionSetting);
-            } catch (HttpRequestException | WrongCredentialsException | BadMerchantIdException $exception) {
-                if ($isConfigured) {
-                    throw $exception;
-                }
-
-                Logger::logWarning(
-                    'Credentials refresh failed for a store that has not finished onboarding.',
-                    'Core',
-                    [
-                        new LogContextData('deployment', $connectionSetting->getDeployment()),
-                        new LogContextData('error', $exception->getMessage()),
-                    ]
-                );
-            }
+        $widgetConfig = $this->widgetSettingsRepository->getWidgetSettings();
+        if (!$widgetConfig) {
+            return true;
         }
 
-        return !$isConfigured;
+        foreach ($allConnectionSettings as $connectionSetting) {
+            $this->connectionService->isConnectionDataValid($connectionSetting);
+        }
+
+        return false;
     }
 }

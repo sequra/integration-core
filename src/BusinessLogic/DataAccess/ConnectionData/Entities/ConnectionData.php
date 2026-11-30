@@ -64,9 +64,7 @@ class ConnectionData extends Entity
                 $this->getEncryptorUtility()->decrypt(
                     self::getArrayValue($connectionData['authorizationCredentials'], 'password')
                 )
-            ),
-            self::getArrayValue($connectionData, 'integrationId'),
-            self::getArrayValue($connectionData, 'expressCheckoutRegistered')
+            )
         );
     }
 
@@ -83,8 +81,6 @@ class ConnectionData extends Entity
             'environment' => $this->connectionData->getEnvironment(),
             'merchantId' => $this->connectionData->getMerchantId(),
             'deployment' => $this->connectionData->getDeployment() ?? '',
-            'integrationId' => $this->connectionData->getIntegrationId(),
-            'expressCheckoutRegistered' => $this->connectionData->isExpressCheckoutRegistered(),
             'authorizationCredentials' => [
                 'username' => $this->connectionData->getAuthorizationCredentials()->getUsername(),
                 'password' => $this->getEncryptorUtility()->encrypt(
