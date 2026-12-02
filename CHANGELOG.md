@@ -3,6 +3,10 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/).
 
+# [v7.0.0-rc.5](https://github.com/sequra/integration-core/tree/v7.0.0-rc.5)
+## Fixed
+- For `approved` and `needs_review` webhooks, `WebhookAPI::webhookHandler($storeId)->handleRequest($payload)` acknowledges the order a second time only when the merchant reference stored on the seQura order (`order_ref_1` / `order_ref_2`) changed during `ShopOrderService::updateStatus()`, for example when the platform creates the shop order there and stores its reference on the seQura order. Otherwise the second request is not sent, so a failure on it no longer fails a webhook whose order was already confirmed. A platform that sets or changes the shop order reference during `updateStatus()` must store it on the seQura order for it to be sent.
+
 # [v7.0.0-rc.4](https://github.com/sequra/integration-core/tree/v7.0.0-rc.4)
 ## Fixed
 - The order webhook error response tells a request that failed validation from an authentic one that failed while being processed. `WebhookAPI::webhookHandler($storeId)->handleRequest($payload)` answers `WebhookValidationErrorResponse` (extends `WebhookErrorResponse`, `isValidationError()` is `true`) when the payload cannot be parsed or the webhook does not validate: unknown order reference, signature mismatch, unknown state, or any other error while validating. It keeps answering `WebhookErrorResponse` (`isValidationError()` is `false`) when handling a validated webhook fails. Check `isSuccessful()` first: the success response has no `isValidationError()`. `toArray()` keeps exactly `errorCode` and `errorMessage`, and every error code is unchanged except the two below.
