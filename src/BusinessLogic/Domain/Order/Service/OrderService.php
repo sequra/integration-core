@@ -4,33 +4,23 @@ namespace SeQura\Core\BusinessLogic\Domain\Order\Service;
 
 use Exception;
 use InvalidArgumentException;
-use SeQura\Core\BusinessLogic\Domain\Checkout\Services\CheckoutService;
-use SeQura\Core\BusinessLogic\Domain\Connection\Exceptions\BadMerchantIdException;
 use SeQura\Core\BusinessLogic\Domain\Connection\Exceptions\ConnectionDataNotFoundException;
 use SeQura\Core\BusinessLogic\Domain\Connection\Exceptions\CredentialsNotFoundException;
-use SeQura\Core\BusinessLogic\Domain\Connection\Exceptions\WrongCredentialsException;
-use SeQura\Core\BusinessLogic\Domain\CountryConfiguration\Exceptions\FailedToRetrieveSellingCountriesException;
 use SeQura\Core\BusinessLogic\Domain\Deployments\Exceptions\DeploymentNotFoundException;
-use SeQura\Core\BusinessLogic\Domain\ExpressCheckout\Models\ExpressCheckoutForm;
 use SeQura\Core\BusinessLogic\Domain\Integration\Order\OrderCreationInterface;
 use SeQura\Core\BusinessLogic\Domain\Order\Builders\CreateOrderRequestBuilder;
 use SeQura\Core\BusinessLogic\Domain\Order\Builders\MerchantOrderRequestBuilder;
-use SeQura\Core\BusinessLogic\Domain\Order\Builders\PrebuiltCreateOrderRequestBuilder;
 use SeQura\Core\BusinessLogic\Domain\Order\Exceptions\InvalidCartItemsException;
 use SeQura\Core\BusinessLogic\Domain\Order\Exceptions\InvalidOrderStateException;
 use SeQura\Core\BusinessLogic\Domain\Order\Exceptions\InvalidUrlException;
 use SeQura\Core\BusinessLogic\Domain\Order\Exceptions\OrderMerchantNotFoundException;
 use SeQura\Core\BusinessLogic\Domain\Order\Exceptions\OrderNotFoundException;
-use SeQura\Core\BusinessLogic\Domain\Order\Exceptions\OrderUpdateRejectedException;
 use SeQura\Core\BusinessLogic\Domain\Order\Models\GetAvailablePaymentMethodsRequest;
 use SeQura\Core\BusinessLogic\Domain\Order\Models\GetFormRequest;
 use SeQura\Core\BusinessLogic\Domain\Order\Models\OrderRequest\CreateOrderRequest;
-use SeQura\Core\BusinessLogic\Domain\Order\Models\OrderRequest\Merchant;
 use SeQura\Core\BusinessLogic\Domain\Order\Models\OrderRequest\MerchantReference;
-use SeQura\Core\BusinessLogic\Domain\Order\Models\OrderRequest\Options;
 use SeQura\Core\BusinessLogic\Domain\Order\Models\OrderRequest\OrderRequestDTO;
 use SeQura\Core\BusinessLogic\Domain\Order\Models\OrderRequest\OrderRequestStates;
-use SeQura\Core\BusinessLogic\Domain\Order\Models\OrderRequest\Tracking\Tracking;
 use SeQura\Core\BusinessLogic\Domain\Order\Models\OrderRequest\UpdateOrderRequest;
 use SeQura\Core\BusinessLogic\Domain\Order\Models\OrderUpdateData;
 use SeQura\Core\BusinessLogic\Domain\Order\Models\PaymentMethod;
@@ -41,9 +31,7 @@ use SeQura\Core\BusinessLogic\Domain\Order\ProxyContracts\OrderProxyInterface;
 use SeQura\Core\BusinessLogic\Domain\Order\RepositoryContracts\SeQuraOrderRepositoryInterface;
 use SeQura\Core\BusinessLogic\Domain\PaymentMethod\Models\SeQuraPaymentMethod;
 use SeQura\Core\BusinessLogic\Domain\PaymentMethod\Models\SeQuraPaymentMethodCategory;
-use SeQura\Core\BusinessLogic\Domain\Time\ClockInterface;
 use SeQura\Core\BusinessLogic\Domain\Webhook\Models\Webhook;
-use SeQura\Core\BusinessLogic\SeQuraAPI\Exceptions\HttpApiInvalidUrlParameterException;
 use SeQura\Core\BusinessLogic\SeQuraAPI\Exceptions\HttpApiNotFoundException;
 use SeQura\Core\Infrastructure\Http\Exceptions\HttpRequestException;
 
@@ -59,11 +47,6 @@ class OrderService
      */
     private const INSTALLMENT_METHOD_CODES = ['pp3', 'pp6', 'pp9'];
     /**
-     * Seconds after its solicitation during which an order is reused. It is well below
-     * OrderCleanupService::RETENTION_DAYS, so an order is never reused while the cleanup may delete it.
-     */
-    protected const SOLICITATION_REUSE_INTERVAL = 86400;
-    /**
      * @var OrderProxyInterface
      */
     protected $proxy;
@@ -72,10 +55,6 @@ class OrderService
      */
     protected $shopOrderCreator;
     /**
-     * @var CheckoutService
-     */
-    protected $checkoutService;
-    /**
      * @var SeQuraOrderRepositoryInterface
      */
     protected $orderRepository;
@@ -83,33 +62,23 @@ class OrderService
      * @var MerchantOrderRequestBuilder
      */
     protected $merchantOrderRequestBuilder;
-    /**
-     * @var ClockInterface
-     */
-    protected $clock;
 
     /**
      * @param OrderProxyInterface $proxy
      * @param SeQuraOrderRepositoryInterface $orderRepository
      * @param MerchantOrderRequestBuilder $merchantOrderRequestBuilder
      * @param OrderCreationInterface $shopOrderCreator
-     * @param CheckoutService $checkoutService
-     * @param ClockInterface $clock
      */
     public function __construct(
         OrderProxyInterface $proxy,
         SeQuraOrderRepositoryInterface $orderRepository,
         MerchantOrderRequestBuilder $merchantOrderRequestBuilder,
-        OrderCreationInterface $shopOrderCreator,
-        CheckoutService $checkoutService,
-        ClockInterface $clock
+        OrderCreationInterface $shopOrderCreator
     ) {
         $this->proxy = $proxy;
         $this->orderRepository = $orderRepository;
         $this->merchantOrderRequestBuilder = $merchantOrderRequestBuilder;
         $this->shopOrderCreator = $shopOrderCreator;
-        $this->checkoutService = $checkoutService;
-        $this->clock = $clock;
     }
 
     /**
@@ -123,10 +92,7 @@ class OrderService
      */
     public function getOrderByShopReference(string $shopReference): SeQuraOrder
     {
-        $order = $this->getNewestOrder(
-            $this->orderRepository->getOrderBatchByShopReferences([$shopReference]),
-            true
-        );
+        $order = $this->orderRepository->getByShopReference($shopReference);
         if (!$order) {
             throw new OrderNotFoundException('Order for shop reference ' . $shopReference . ' not found.');
         }
@@ -163,7 +129,13 @@ class OrderService
     public function solicitFor(CreateOrderRequestBuilder $builder): SeQuraOrder
     {
         $createOrderRequest = $builder->build();
-        $this->addMerchantIfMissing($createOrderRequest);
+
+        if (!$createOrderRequest->getMerchant()) {
+            $createOrderRequest->setMerchant($this->merchantOrderRequestBuilder->build(
+                $createOrderRequest->getDeliveryAddress()->getCountryCode(),
+                $createOrderRequest->getCart()->getCartRef()
+            ));
+        }
 
         $existingOrder = $this->getExistingOrderFor($createOrderRequest);
         if ($existingOrder && $this->isReusableFor($existingOrder, $createOrderRequest)) {
@@ -171,61 +143,9 @@ class OrderService
         }
 
         $order = $this->proxy->createOrder($createOrderRequest);
-        $order->setSolicitedAt($this->clock->now()->getTimestamp());
         $this->orderRepository->setSeQuraOrder($order);
 
         return $order;
-    }
-
-    /**
-     * Solicits the order only for a cart SeQura may be offered for, so an ineligible cart costs no
-     * HTTP call. The products and categories are checked first, since they do not need the order,
-     * so a cart they exclude costs no build. The shipping country and the shopper's IP are read off
-     * the built order itself: the builder is what knows them, and the guard then cannot disagree
-     * with what is solicited.
-     *
-     * @param CreateOrderRequestBuilder $builder
-     * @param string[] $productIds Product references in the cart (empty array = no per-product check).
-     * @param string[] $categoryIds Category references in the cart (empty array = no per-category check).
-     * @param bool $checkCountry When false, the shipping country guard is skipped. For hosts that
-     * resolve the merchant themselves.
-     *
-     * @return SeQuraOrder|null Null when the cart is not eligible.
-     *
-     * @throws BadMerchantIdException
-     * @throws ConnectionDataNotFoundException
-     * @throws CredentialsNotFoundException
-     * @throws FailedToRetrieveSellingCountriesException
-     * @throws HttpRequestException
-     * @throws InvalidUrlException
-     * @throws WrongCredentialsException
-     */
-    public function solicitIfSupported(
-        CreateOrderRequestBuilder $builder,
-        array $productIds = [],
-        array $categoryIds = [],
-        bool $checkCountry = true
-    ): ?SeQuraOrder {
-        if (!$this->checkoutService->areProductsAndCategoriesSupported($productIds, $categoryIds)) {
-            return null;
-        }
-
-        $createOrderRequest = $builder->build();
-
-        $isSupported = $this->checkoutService->isSolicitationSupported(
-            $createOrderRequest->getDeliveryAddress()->getCountryCode(),
-            $createOrderRequest->getCustomer()->getIpNumber(),
-            [],
-            [],
-            $checkCountry
-        );
-
-        if (!$isSupported) {
-            return null;
-        }
-
-        // The host builder may not be idempotent, so reuse the request built above.
-        return $this->solicitFor(new PrebuiltCreateOrderRequestBuilder($createOrderRequest));
     }
 
     /**
@@ -235,9 +155,6 @@ class OrderService
      *
      * @return SeQuraPaymentMethod[]
      *
-     * @throws ConnectionDataNotFoundException
-     * @throws CredentialsNotFoundException
-     * @throws DeploymentNotFoundException
      * @throws HttpRequestException
      * @throws OrderMerchantNotFoundException
      */
@@ -290,23 +207,18 @@ class OrderService
      *
      * @param CreateOrderRequestBuilder $builder
      *
-     * @return ExpressCheckoutForm
+     * @return SeQuraForm
      *
      * @throws HttpRequestException
      * @throws ConnectionDataNotFoundException
      * @throws CredentialsNotFoundException
      * @throws InvalidUrlException
      */
-    public function solicitExpressCheckoutForm(CreateOrderRequestBuilder $builder): ExpressCheckoutForm
+    public function solicitExpressCheckoutForm(CreateOrderRequestBuilder $builder): SeQuraForm
     {
-        $createOrderRequest = clone $builder->build();
-        $this->addMerchantIfMissing($createOrderRequest);
-        $createOrderRequest->setMerchant($this->withMissingAddressesAllowed($createOrderRequest->getMerchant()));
+        $order = $this->solicitFor($builder);
 
-        $order = $this->solicitFor(new PrebuiltCreateOrderRequestBuilder($createOrderRequest));
-        $form = $this->getFormFor($order, null, null, true, true);
-
-        return new ExpressCheckoutForm($form->getForm(), $order->getReference());
+        return $this->getIdentificationForm($order->getCartId());
     }
 
     /**
@@ -316,7 +228,6 @@ class OrderService
      * @param string|null $product
      * @param string|null $campaign
      * @param bool $ajax
-     * @param bool $showCart
      *
      * @return SeQuraForm
      *
@@ -326,8 +237,7 @@ class OrderService
         string $cartId,
         ?string $product = null,
         ?string $campaign = null,
-        bool $ajax = true,
-        bool $showCart = false
+        bool $ajax = true
     ): SeQuraForm {
         $existingOrder = $this->orderRepository->getByCartId($cartId);
         if (!$existingOrder) {
@@ -336,57 +246,13 @@ class OrderService
             );
         }
 
-        return $this->getFormFor($existingOrder, $product, $campaign, $ajax, $showCart);
-    }
-
-    /**
-     * @param string $orderReference
-     * @param string|null $product
-     * @param string|null $campaign
-     * @param bool $ajax
-     * @param bool $showCart
-     *
-     * @return SeQuraForm
-     *
-     * @throws HttpRequestException
-     * @throws OrderNotFoundException
-     */
-    public function getIdentificationFormByOrderReference(
-        string $orderReference,
-        ?string $product = null,
-        ?string $campaign = null,
-        bool $ajax = true,
-        bool $showCart = false
-    ): SeQuraForm {
-        return $this->getFormFor($this->getSeQuraOrder($orderReference), $product, $campaign, $ajax, $showCart);
-    }
-
-    /**
-     * @param SeQuraOrder $order
-     * @param string|null $product
-     * @param string|null $campaign
-     * @param bool $ajax
-     * @param bool $showCart
-     *
-     * @return SeQuraForm
-     *
-     * @throws HttpRequestException
-     */
-    private function getFormFor(
-        SeQuraOrder $order,
-        ?string $product,
-        ?string $campaign,
-        bool $ajax,
-        bool $showCart
-    ): SeQuraForm {
         return $this->proxy->getForm(
             new GetFormRequest(
-                $order->getReference(),
+                $existingOrder->getReference(),
                 $product,
                 $campaign,
                 $ajax,
-                $order->getMerchant()->getId(),
-                $showCart
+                $existingOrder->getMerchant()->getId()
             )
         );
     }
@@ -402,18 +268,7 @@ class OrderService
      */
     public function updateOrder(OrderUpdateData $orderUpdateData): SeQuraOrder
     {
-        $shopReference = $orderUpdateData->getOrderShopReference();
-        $orders = $this->orderRepository->getOrderBatchByShopReferences([$shopReference]);
-        $newest = $this->getNewestOrder($orders, false);
-        if (!$newest) {
-            throw new OrderNotFoundException('Order for shop reference ' . $shopReference . ' not found.');
-        }
-
-        $order = $this->getNewestOrder($orders, true);
-        if (!$order) {
-            return $newest;
-        }
-
+        $order = $this->getOrderByShopReference($orderUpdateData->getOrderShopReference());
         $hasChanges = false;
 
         $newShippedCart = $orderUpdateData->getShippedCart();
@@ -442,75 +297,11 @@ class OrderService
             $hasChanges = true;
         }
 
-        $newTrackings = $orderUpdateData->getTrackings();
-        if (
-            $newTrackings !== null
-            && Tracking::toBatchArray($order->getTrackings()) !== Tracking::toBatchArray($newTrackings)
-        ) {
-            $order->setTrackings($newTrackings);
-            $hasChanges = true;
-        }
-
-        // Only an update carrying both carts can show that a refused increase was resolved.
-        $clearsRejection = $newShippedCart !== null && $newUnshippedCart !== null
-            && $order->getRejectedOrderTotal() > 0;
-
-        if ($clearsRejection) {
-            $order->setRejectedOrderTotal(0);
-        }
-
         if ($hasChanges) {
             $this->tryOrderUpdate($order);
-        } elseif ($clearsRejection) {
-            $this->orderRepository->setSeQuraOrder($order);
         }
 
         return $order;
-    }
-
-    /**
-     * Tells SeQura the order of the cart is known by a new shop reference from now on, and keeps it under that
-     * reference. An order SeQura refuses the change for keeps its old one, and an order no shop reference was
-     * reported for yet is left alone.
-     *
-     * @param string $cartId
-     * @param string $shopReference
-     *
-     * @return void
-     *
-     * @throws OrderNotFoundException
-     * @throws OrderMerchantNotFoundException
-     * @throws ConnectionDataNotFoundException
-     * @throws CredentialsNotFoundException
-     * @throws HttpApiNotFoundException
-     * @throws HttpRequestException
-     */
-    public function updateMerchantReference(string $cartId, string $shopReference): void
-    {
-        $orders = $this->orderRepository->getOrderBatchByCartIds([$cartId]);
-        if (empty($orders)) {
-            throw new OrderNotFoundException('Order for cart ' . $cartId . ' not found.', 404);
-        }
-
-        $order = $this->getNewestOrder($orders, true);
-        if (!$order) {
-            return;
-        }
-
-        $currentReference = $order->getOrderRef1();
-        if ($currentReference === '' || $currentReference === $shopReference) {
-            return;
-        }
-
-        $merchantReference = new MerchantReference($shopReference, $order->getMerchantReference()->getOrderRef2());
-        $this->proxy->updateMerchantReference(
-            $this->getOrderMerchantId($order),
-            $currentReference,
-            $merchantReference
-        );
-        $order->setOrderRef1($shopReference);
-        $order->setMerchantReference($merchantReference);
-        $this->orderRepository->setSeQuraOrder($order);
     }
 
     /**
@@ -595,15 +386,10 @@ class OrderService
     }
 
     /**
-     * Sends the order to SeQura and keeps it as SeQura now holds it. An increase SeQura refuses leaves the stored
-     * order as it was, with what the refused update totalled.
-     *
      * @param SeQuraOrder $order
      *
      * @return void
      *
-     * @throws OrderUpdateRejectedException
-     * @throws HttpApiInvalidUrlParameterException
      * @throws HttpApiNotFoundException
      * @throws HttpRequestException
      * @throws Exception
@@ -618,47 +404,9 @@ class OrderService
             if (!\in_array($order->getState(), [OrderRequestStates::CANCELLED, OrderRequestStates::ON_HOLD])) {
                 throw $exception;
             }
-        } catch (HttpApiInvalidUrlParameterException $exception) {
-            if (\stripos($exception->getMessage(), OrderUpdateRejectedException::UPSELL_REFUSAL) === false) {
-                throw $exception;
-            }
-
-            $this->keepRejection($order);
-
-            throw new OrderUpdateRejectedException($exception);
         }
 
         $this->orderRepository->setSeQuraOrder($order);
-    }
-
-    /**
-     * @throws ConnectionDataNotFoundException
-     * @throws CredentialsNotFoundException
-     * @throws InvalidUrlException
-     */
-    private function addMerchantIfMissing(CreateOrderRequest $request): void
-    {
-        if (!$request->getMerchant()) {
-            $request->setMerchant($this->merchantOrderRequestBuilder->build(
-                $request->getDeliveryAddress()->getCountryCode(),
-                $request->getCart()->getCartRef()
-            ));
-        }
-    }
-
-    private function withMissingAddressesAllowed(Merchant $merchant): Merchant
-    {
-        $options = $merchant->getOptions() ?? new Options();
-        $merchant = clone $merchant;
-        $merchant->setOptions(new Options(
-            $options->getHasJquery(),
-            $options->getUsesShippedCart(),
-            true,
-            $options->getImmutableCustomerData(),
-            $options->getDesiredFirstChargeOn()
-        ));
-
-        return $merchant;
     }
 
     /**
@@ -692,11 +440,7 @@ class OrderService
      */
     protected function isReusableFor(SeQuraOrder $order, CreateOrderRequest $request): bool
     {
-        $solicitedAt = $order->getSolicitedAt();
-
-        return $solicitedAt !== null
-            && $solicitedAt > $this->clock->now()->getTimestamp() - static::SOLICITATION_REUSE_INTERVAL
-            && !\in_array($order->getState(), OrderRequestStates::SETTLED_STATES, true)
+        return !\in_array($order->getState(), OrderRequestStates::SETTLED_STATES, true)
             && json_encode($this->getComparablePayload($order))
             === json_encode($this->getComparablePayload($request->toSequraOrderInstance($order->getReference())));
     }
@@ -751,7 +495,7 @@ class OrderService
             'merchant_reference' => $order->getMerchantReference()->toArray(),
             'unshipped_cart' => $order->getUnshippedCart()->toArray(),
             'shipped_cart' => $order->getShippedCart()->toArray(),
-            'trackings' => Tracking::toBatchArray($order->getTrackings()),
+            'trackings' => $order->getTrackings(),
             'delivery_method' => $order->getDeliveryMethod()->toArray(),
             'delivery_address' => $order->getDeliveryAddress()->toArray(),
             'invoice_address' => $order->getInvoiceAddress()->toArray(),
@@ -830,12 +574,10 @@ class OrderService
      *
      * @return PaymentMethod|null
      *
+     * @throws HttpRequestException
      * @throws ConnectionDataNotFoundException
      * @throws CredentialsNotFoundException
      * @throws DeploymentNotFoundException
-     * @throws HttpRequestException
-     * @throws OrderMerchantNotFoundException
-     * @throws OrderNotFoundException
      */
     private function getOrderPaymentMethodInfo(
         string $orderReference,
@@ -860,47 +602,5 @@ class OrderService
         }
 
         return null;
-    }
-
-    /**
-     * @param SeQuraOrder[] $orders
-     * @param bool $placedOnly
-     *
-     * @return SeQuraOrder|null
-     */
-    private function getNewestOrder(array $orders, bool $placedOnly): ?SeQuraOrder
-    {
-        $newest = null;
-        foreach ($orders as $order) {
-            if ($placedOnly && !\in_array($order->getState(), OrderRequestStates::SETTLED_STATES, true)) {
-                continue;
-            }
-
-            if ($newest === null || (int)$order->getId() > (int)$newest->getId()) {
-                $newest = $order;
-            }
-        }
-
-        return $newest;
-    }
-
-    /**
-     * Records what the refused update totalled on the order as it is stored, which still holds what SeQura last
-     * accepted.
-     *
-     * @param SeQuraOrder $refused
-     *
-     * @return void
-     */
-    private function keepRejection(SeQuraOrder $refused): void
-    {
-        $stored = $this->orderRepository->getByOrderReference($refused->getReference());
-
-        if ($stored === null) {
-            return;
-        }
-
-        $stored->setRejectedOrderTotal($refused->getOrderTotalWithTax());
-        $this->orderRepository->setSeQuraOrder($stored);
     }
 }

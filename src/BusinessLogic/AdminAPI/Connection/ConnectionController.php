@@ -19,7 +19,6 @@ use SeQura\Core\BusinessLogic\Domain\PaymentMethod\Exceptions\PaymentMethodNotFo
 use SeQura\Core\BusinessLogic\Domain\StatisticalData\Models\StatisticalData;
 use SeQura\Core\BusinessLogic\Domain\StatisticalData\Services\StatisticalDataService;
 use SeQura\Core\BusinessLogic\Domain\StoreIntegration\Exceptions\CapabilitiesEmptyException;
-use SeQura\Core\BusinessLogic\Domain\URL\Exceptions\InvalidUrlException;
 use SeQura\Core\Infrastructure\Http\Exceptions\HttpRequestException;
 
 /**
@@ -56,12 +55,9 @@ class ConnectionController
      */
     public function getOnboardingData(): OnboardingDataResponse
     {
-        $connections = $this->connectionService->getAllConnectionData();
-
         return new OnboardingDataResponse(
-            $connections,
-            $this->connectionService->getPortalUrl($connections),
-            $this->connectionService->getPortalUrlsByDeployment($connections)
+            $this->connectionService->getAllConnectionData(),
+            $this->statisticalDataService->getStatisticalData()
         );
     }
 
@@ -135,35 +131,21 @@ class ConnectionController
      * @throws InvalidEnvironmentException
      * @throws PaymentMethodNotFoundException
      * @throws CapabilitiesEmptyException
-     * @throws InvalidUrlException
-     * @throws \Exception
      */
     public function connect(OnboardingRequest $onboardingRequest): Response
     {
-        $onboardingData = $onboardingRequest->transformToDomainModel();
-
         try {
-            $connected = $this->connectionService->connect($onboardingData->getConnections());
-
-            if (empty($connected)) {
-                return new ConnectionValidationResponse(false, 'username/password');
-            }
+            $this->connectionService->connect($onboardingRequest->transformToDomainModel()->getConnections());
+            $this->statisticalDataService->saveStatisticalData(
+                new StatisticalData($onboardingRequest->transformToDomainModel()->isSendStatisticalData())
+            );
         } catch (BadMerchantIdException $e) {
             return new ConnectionValidationResponse(false, 'merchantId');
         } catch (WrongCredentialsException $e) {
             return new ConnectionValidationResponse(false, $e->getMessage());
         }
 
-        // The merchant manages the statistical-data consent in the SeQura portal; a store that has
-        // never stored one starts with it given
-        if ($this->statisticalDataService->getStatisticalData() === null) {
-            $this->statisticalDataService->saveStatisticalData(new StatisticalData(true));
-        }
-
-        return new SuccessfulConnectionResponse(
-            $this->connectionService->getPortalUrl($connected),
-            $this->connectionService->getPortalUrlsByDeployment($connected)
-        );
+        return new SuccessfulConnectionResponse();
     }
 
     /**
@@ -173,7 +155,6 @@ class ConnectionController
      *
      * @throws CapabilitiesEmptyException
      * @throws InvalidEnvironmentException
-     * @throws InvalidUrlException
      */
     public function reRegisterWebhooks(ReRegisterWebhookRequest $reRegisterWebhookRequest): Response
     {

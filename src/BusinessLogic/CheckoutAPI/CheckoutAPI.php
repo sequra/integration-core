@@ -28,7 +28,7 @@ class CheckoutAPI
     /**
      * Gets an CheckoutAPI instance.
      *
-     * @return CheckoutAPI
+     * @return Aspects
      */
     public static function get(): object
     {

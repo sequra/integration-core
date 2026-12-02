@@ -50,53 +50,27 @@ class Aspects
     }
 
     /**
-     * Returns a proxy of the given instance: every method call on it is the call on
-     * the instance with the aspects applied around it, so a caller works with the
-     * type it passed in.
+     * @param object $subject
      *
-     * @param T $subject
-     *
-     * @template T of object
-     *
-     * @return T
+     * @return Aspects
      */
-    public function beforeEachMethodOfInstance(object $subject): object
+    public function beforeEachMethodOfInstance($subject): Aspects
     {
         $this->subject = $subject;
         $this->subjectClassName = null;
-
-        // Every call on this instance is forwarded to the subject, so it stands in for it.
-        /**
-         * @var T $proxy
-         */
-        $proxy = $this;
-
-        return $proxy;
+        return $this;
     }
 
     /**
-     * Returns a proxy of the given service: every method call on it is the call on
-     * the registered service with the aspects applied around it, so a caller works
-     * with the type it asked for.
+     * @param class-string $serviceClass
      *
-     * @param class-string<T> $serviceClass
-     *
-     * @template T of object
-     *
-     * @return T
+     * @return Aspects
      */
-    public function beforeEachMethodOfService(string $serviceClass): object
+    public function beforeEachMethodOfService(string $serviceClass): Aspects
     {
         $this->subjectClassName = $serviceClass;
         $this->subject = null;
-
-        // Every call on this instance is forwarded to the service, so it stands in for it.
-        /**
-         * @var T $proxy
-         */
-        $proxy = $this;
-
-        return $proxy;
+        return $this;
     }
 
     /**
@@ -107,7 +81,7 @@ class Aspects
      *
      * @throws \Exception
      */
-    public function __call(string $methodName, array $arguments)
+    public function __call($methodName, $arguments)
     {
         if ($this->subject) {
             return $this->aspect->applyOn([$this->subject, $methodName], $arguments);

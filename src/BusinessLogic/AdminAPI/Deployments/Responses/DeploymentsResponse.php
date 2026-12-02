@@ -34,9 +34,7 @@ class DeploymentsResponse extends Response
             function ($deployment) {
                 return [
                     'id' => $deployment->getId(),
-                    'name' => $deployment->getName(),
-                    'description' => $deployment->getDescription(),
-                    'logoUrl' => $deployment->getLogoUrl(),
+                    'name' => $deployment->getName()
                 ];
             },
             $this->deployments

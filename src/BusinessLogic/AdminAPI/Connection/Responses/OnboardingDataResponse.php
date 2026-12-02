@@ -4,6 +4,7 @@ namespace SeQura\Core\BusinessLogic\AdminAPI\Connection\Responses;
 
 use SeQura\Core\BusinessLogic\AdminAPI\Response\Response;
 use SeQura\Core\BusinessLogic\Domain\Connection\Models\ConnectionData;
+use SeQura\Core\BusinessLogic\Domain\StatisticalData\Models\StatisticalData;
 
 /**
  * Class OnboardingDataResponse
@@ -18,25 +19,18 @@ class OnboardingDataResponse extends Response
     protected $connectionData;
 
     /**
-     * @var string|null
+     * @var StatisticalData
      */
-    protected $portalUrl;
-
-    /**
-     * @var array<string, string|null>
-     */
-    protected $portalUrls;
+    protected $statisticalData;
 
     /**
      * @param ConnectionData[] $connectionData
-     * @param string|null $portalUrl URL of the SeQura portal the store is connected to
-     * @param array<string, string|null> $portalUrls Portal URL of each connection, keyed by its deployment
+     * @param StatisticalData|null $statisticalData
      */
-    public function __construct(array $connectionData, ?string $portalUrl = null, array $portalUrls = [])
+    public function __construct(array $connectionData, ?StatisticalData $statisticalData)
     {
         $this->connectionData = $connectionData;
-        $this->portalUrl = $portalUrl;
-        $this->portalUrls = $portalUrls;
+        $this->statisticalData = $statisticalData;
     }
 
     /**
@@ -48,8 +42,7 @@ class OnboardingDataResponse extends Response
             return [];
         }
 
-        $response['portalUrl'] = $this->portalUrl;
-        $response['portalUrls'] = $this->portalUrls;
+        $response['sendStatisticalData'] = $this->statisticalData && $this->statisticalData->isSendStatisticalData();
 
         foreach ($this->connectionData as $connectionData) {
             $response['environment'] = $connectionData->getEnvironment();
@@ -57,8 +50,7 @@ class OnboardingDataResponse extends Response
                 'username' => $connectionData->getAuthorizationCredentials()->getUsername(),
                 'password' => $connectionData->getAuthorizationCredentials()->getPassword(),
                 'merchantId' => $connectionData->getMerchantId(),
-                'deployment' => $connectionData->getDeployment(),
-                'environment' => $connectionData->getEnvironment()
+                'deployment' => $connectionData->getDeployment()
             ];
         }
 

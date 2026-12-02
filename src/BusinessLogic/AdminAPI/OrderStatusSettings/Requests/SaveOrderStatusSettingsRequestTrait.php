@@ -14,12 +14,12 @@ use SeQura\Core\BusinessLogic\Domain\OrderStatusSettings\Models\OrderStatusMappi
 trait SaveOrderStatusSettingsRequestTrait
 {
     /**
-     * @var array<int, array<string, string>>
+     * @var string[]
      */
     protected $orderStatusMappings;
 
     /**
-     * @param array<int, array<string, string>> $orderStatusMappings
+     * @param string[] $orderStatusMappings
      */
     public function __construct(array $orderStatusMappings)
     {

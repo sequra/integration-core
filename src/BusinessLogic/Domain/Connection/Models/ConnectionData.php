@@ -34,26 +34,10 @@ class ConnectionData extends DataTransferObject
     protected $authorizationCredentials;
 
     /**
-     * Id of this store's integration in the SeQura portal, as the portal reported it when the
-     * integration was registered. Null for a store connected before the id was kept, and for one
-     * whose registration was skipped.
-     *
-     * @var string|null
-     */
-    protected $integrationId;
-
-    /**
-     * @var bool|null
-     */
-    protected $expressCheckoutRegistered;
-
-    /**
      * @param string $environment
      * @param string|null $merchantId
      * @param string $deployment
      * @param AuthorizationCredentials $authorizationCredentials
-     * @param string|null $integrationId
-     * @param bool|null $expressCheckoutRegistered
      *
      * @throws InvalidEnvironmentException
      */
@@ -61,9 +45,7 @@ class ConnectionData extends DataTransferObject
         string $environment,
         ?string $merchantId,
         string $deployment,
-        AuthorizationCredentials $authorizationCredentials,
-        ?string $integrationId = null,
-        ?bool $expressCheckoutRegistered = null
+        AuthorizationCredentials $authorizationCredentials
     ) {
         if (!\in_array($environment, [BaseProxy::LIVE_MODE, BaseProxy::TEST_MODE], true)) {
             throw new InvalidEnvironmentException();
@@ -73,8 +55,6 @@ class ConnectionData extends DataTransferObject
         $this->merchantId = $merchantId;
         $this->deployment = $deployment;
         $this->authorizationCredentials = $authorizationCredentials;
-        $this->integrationId = $integrationId;
-        $this->expressCheckoutRegistered = $expressCheckoutRegistered;
     }
 
     /**
@@ -83,14 +63,6 @@ class ConnectionData extends DataTransferObject
     public function getEnvironment(): string
     {
         return $this->environment;
-    }
-
-    /**
-     * @return bool
-     */
-    public function isLive(): bool
-    {
-        return $this->environment === BaseProxy::LIVE_MODE;
     }
 
     /**
@@ -160,34 +132,6 @@ class ConnectionData extends DataTransferObject
     }
 
     /**
-     * @return string|null
-     */
-    public function getIntegrationId(): ?string
-    {
-        return $this->integrationId;
-    }
-
-    /**
-     * @param string|null $integrationId
-     *
-     * @return void
-     */
-    public function setIntegrationId(?string $integrationId): void
-    {
-        $this->integrationId = $integrationId;
-    }
-
-    public function isExpressCheckoutRegistered(): ?bool
-    {
-        return $this->expressCheckoutRegistered;
-    }
-
-    public function setExpressCheckoutRegistered(bool $expressCheckoutRegistered): void
-    {
-        $this->expressCheckoutRegistered = $expressCheckoutRegistered;
-    }
-
-    /**
      * @inheritDoc
      */
     public function toArray(): array
@@ -196,8 +140,6 @@ class ConnectionData extends DataTransferObject
             'environment' => $this->environment,
             'merchantId' => $this->merchantId,
             'deployment' => $this->deployment,
-            'integrationId' => $this->integrationId,
-            'expressCheckoutRegistered' => $this->expressCheckoutRegistered,
             'authorizationCredentials' => $this->authorizationCredentials->toArray(),
         ];
 

@@ -11,7 +11,6 @@ use SeQura\Core\BusinessLogic\AdminAPI\Deployments\DeploymentsController;
 use SeQura\Core\BusinessLogic\AdminAPI\Disconnect\DisconnectController;
 use SeQura\Core\BusinessLogic\AdminAPI\GeneralSettings\GeneralSettingsController;
 use SeQura\Core\BusinessLogic\AdminAPI\Integration\IntegrationController;
-use SeQura\Core\BusinessLogic\AdminAPI\OrderManagement\OrderManagementController;
 use SeQura\Core\BusinessLogic\AdminAPI\OrderStatusSettings\OrderStatusSettingsController;
 use SeQura\Core\BusinessLogic\AdminAPI\PaymentMethods\PaymentMethodsController;
 use SeQura\Core\BusinessLogic\AdminAPI\PromotionalWidgets\PromotionalWidgetsController;
@@ -33,7 +32,7 @@ class AdminAPI
     /**
      * Gets an AdminAPI instance.
      *
-     * @return AdminAPI
+     * @return Aspects
      */
     public static function get(): object
     {
@@ -45,7 +44,7 @@ class AdminAPI
      *
      * @param string $storeId
      *
-     * @return ConnectionController
+     * @return Aspects
      */
     public function connection(string $storeId): object
     {
@@ -60,9 +59,9 @@ class AdminAPI
      *
      * @param string $storeId
      *
-     * @return StoreController
+     * @return Aspects
      */
-    public function store(string $storeId): object
+    public function store(string $storeId): Aspects
     {
         return Aspects
             ::run(new ErrorHandlingAspect())
@@ -75,9 +74,9 @@ class AdminAPI
      *
      * @param string $storeId
      *
-     * @return CountryConfigurationController
+     * @return Aspects
      */
-    public function countryConfiguration(string $storeId): object
+    public function countryConfiguration(string $storeId): Aspects
     {
         return Aspects
             ::run(new ErrorHandlingAspect())
@@ -90,9 +89,9 @@ class AdminAPI
      *
      * @param string $storeId
      *
-     * @return PromotionalWidgetsController
+     * @return Aspects
      */
-    public function widgetConfiguration(string $storeId): object
+    public function widgetConfiguration(string $storeId): Aspects
     {
         return Aspects
             ::run(new ErrorHandlingAspect())
@@ -105,9 +104,9 @@ class AdminAPI
      *
      * @param string $storeId
      *
-     * @return BannerSettingsController
+     * @return Aspects
      */
-    public function bannerSettings(string $storeId): object
+    public function bannerSettings(string $storeId): Aspects
     {
         return Aspects
             ::run(new ErrorHandlingAspect())
@@ -120,9 +119,9 @@ class AdminAPI
      *
      * @param string $storeId
      *
-     * @return PaymentMethodsController
+     * @return Aspects
      */
-    public function paymentMethods(string $storeId): object
+    public function paymentMethods(string $storeId): Aspects
     {
         return Aspects
             ::run(new ErrorHandlingAspect())
@@ -135,9 +134,9 @@ class AdminAPI
      *
      * @param string $storeId
      *
-     * @return GeneralSettingsController
+     * @return Aspects
      */
-    public function generalSettings(string $storeId): object
+    public function generalSettings(string $storeId): Aspects
     {
         return Aspects
             ::run(new ErrorHandlingAspect())
@@ -150,9 +149,9 @@ class AdminAPI
      *
      * @param string $storeId
      *
-     * @return OrderStatusSettingsController
+     * @return Aspects
      */
-    public function orderStatusSettings(string $storeId): object
+    public function orderStatusSettings(string $storeId): Aspects
     {
         return Aspects
             ::run(new ErrorHandlingAspect())
@@ -161,28 +160,13 @@ class AdminAPI
     }
 
     /**
-     * Returns an OrderManagementController instance.
-     *
-     * @param string $storeId
-     *
-     * @return OrderManagementController
-     */
-    public function orderManagement(string $storeId): object
-    {
-        return Aspects
-            ::run(new ErrorHandlingAspect())
-            ->andRun(new StoreContextAspect($storeId))
-            ->beforeEachMethodOfService(OrderManagementController::class);
-    }
-
-    /**
      * Returns a TransactionLogsController instance.
      *
      * @param string $storeId
      *
-     * @return TransactionLogsController
+     * @return Aspects
      */
-    public function transactionLogs(string $storeId): object
+    public function transactionLogs(string $storeId): Aspects
     {
         return Aspects
             ::run(new ErrorHandlingAspect())
@@ -195,9 +179,9 @@ class AdminAPI
      *
      * @param string $storeId
      *
-     * @return IntegrationController
+     * @return Aspects
      */
-    public function integration(string $storeId): object
+    public function integration(string $storeId): Aspects
     {
         return Aspects
             ::run(new ErrorHandlingAspect())
@@ -210,9 +194,9 @@ class AdminAPI
      *
      * @param string $storeId
      *
-     * @return DisconnectController
+     * @return Aspects
      */
-    public function disconnect(string $storeId): object
+    public function disconnect(string $storeId): Aspects
     {
         return Aspects
             ::run(new ErrorHandlingAspect())
@@ -225,9 +209,9 @@ class AdminAPI
      *
      * @param string $storeId
      *
-     * @return DeploymentsController
+     * @return Aspects
      */
-    public function deployments(string $storeId): object
+    public function deployments(string $storeId): Aspects
     {
         return Aspects
             ::run(new ErrorHandlingAspect())

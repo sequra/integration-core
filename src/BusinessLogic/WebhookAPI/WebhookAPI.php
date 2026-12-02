@@ -16,9 +16,9 @@ class WebhookAPI
     /**
      * @param string $storeId
      *
-     * @return WebhookController
+     * @return Aspects
      */
-    public static function webhookHandler(string $storeId = ''): object
+    public static function webhookHandler(string $storeId = ''): Aspects
     {
         return Aspects
             ::run(new StoreContextAspect($storeId))

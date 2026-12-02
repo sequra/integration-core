@@ -19,9 +19,9 @@ class ConfigurationWebhookAPI
      *
      * @param string $storeId
      *
-     * @return ConfigurationWebhookController
+     * @return Aspects
      */
-    public static function configurationHandler(string $storeId = ''): object
+    public static function configurationHandler(string $storeId = ''): Aspects
     {
         return Aspects
             ::run(new ErrorHandlingAspect())

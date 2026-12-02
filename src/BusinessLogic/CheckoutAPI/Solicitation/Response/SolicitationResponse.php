@@ -7,18 +7,14 @@ use SeQura\Core\BusinessLogic\Domain\Order\Models\SeQuraOrder;
 use SeQura\Core\BusinessLogic\Domain\PaymentMethod\Models\SeQuraPaymentMethod;
 
 /**
- * Class SolicitationResponse
+ * Class CaptureResponse
  *
- * A successful response with a null order and no payment methods means the cart is not eligible
- * for SeQura (unsupported shipping country, or a GeneralSettings exclusion) — an expected shopper
- * state rather than a failure.
- *
- * @package SeQura\Core\BusinessLogic\CheckoutAPI\Solicitation\Response
+ * @package SeQura\Core\BusinessLogic\AdminAPI\Capture\Response
  */
 class SolicitationResponse extends Response
 {
     /**
-     * @var SeQuraOrder|null
+     * @var SeQuraOrder
      */
     protected $order;
     /**
@@ -29,19 +25,19 @@ class SolicitationResponse extends Response
     /**
      * SolicitationResponse constructor.
      *
-     * @param SeQuraOrder|null $order Null when the cart is not eligible for SeQura.
+     * @param SeQuraOrder $order
      * @param SeQuraPaymentMethod[] $availablePaymentMethods
      */
-    public function __construct(?SeQuraOrder $order, array $availablePaymentMethods)
+    public function __construct(SeQuraOrder $order, array $availablePaymentMethods)
     {
         $this->order = $order;
         $this->availablePaymentMethods = $availablePaymentMethods;
     }
 
     /**
-     * @return SeQuraOrder|null
+     * @return SeQuraOrder
      */
-    public function getSolicitedOrder(): ?SeQuraOrder
+    public function getSolicitedOrder(): SeQuraOrder
     {
         return $this->order;
     }
@@ -60,7 +56,7 @@ class SolicitationResponse extends Response
     public function toArray(): array
     {
         return [
-            'order' => $this->order ? $this->order->toArray() : null,
+            'order' => $this->order->toArray(),
             'availablePaymentMethods' => array_map(static function (SeQuraPaymentMethod $paymentMethod) {
                 return [
                     'product' => $paymentMethod->getProduct(),
