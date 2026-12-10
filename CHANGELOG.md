@@ -3,6 +3,10 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/).
 
+# [v7.0.1](https://github.com/sequra/integration-core/tree/v7.0.1)
+## Changed
+- When `WebhookAPI` handles an approved order webhook, `OrderService::createOrder()` names the order's payment method after the title of the category that holds the method with the webhook's product code, for every product (for example "Paga Fraccionado" for pp3, pp6, pp9, spp and sp1, and "Paga Después" for i1). Before, only pp3, pp6 and pp9 used the category title and other products used the method title, so orders paid with sp1, i1 or any other product now carry a new name. The id is still the product code and the icon is still the method icon.
+
 # [v7.0.0-rc.5](https://github.com/sequra/integration-core/tree/v7.0.0-rc.5)
 ## Fixed
 - For `approved` and `needs_review` webhooks, `WebhookAPI::webhookHandler($storeId)->handleRequest($payload)` acknowledges the order a second time only when the merchant reference stored on the seQura order (`order_ref_1` / `order_ref_2`) changed during `ShopOrderService::updateStatus()`, for example when the platform creates the shop order there and stores its reference on the seQura order. Otherwise the second request is not sent, so a failure on it no longer fails a webhook whose order was already confirmed. A platform that sets or changes the shop order reference during `updateStatus()` must store it on the seQura order for it to be sent.

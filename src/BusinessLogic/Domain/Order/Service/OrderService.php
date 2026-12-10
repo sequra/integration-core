@@ -55,10 +55,6 @@ use SeQura\Core\Infrastructure\Http\Exceptions\HttpRequestException;
 class OrderService
 {
     /**
-     * Product codes for installment payments category.
-     */
-    private const INSTALLMENT_METHOD_CODES = ['pp3', 'pp6', 'pp9'];
-    /**
      * Seconds after its solicitation during which an order is reused. It is well below
      * OrderCleanupService::RETENTION_DAYS, so an order is never reused while the cleanup may delete it.
      */
@@ -850,11 +846,7 @@ class OrderService
         foreach ($methodCategories as $category) {
             foreach ($category->getMethods() as $method) {
                 if ($method->getProduct() === $paymentMethodId) {
-                    $name = \in_array($paymentMethodId, self::INSTALLMENT_METHOD_CODES) ?
-                        $category->getTitle() :
-                        $method->getTitle();
-                    $icon = $method->getIcon() ?? '';
-                    return new PaymentMethod($paymentMethodId, $name, $icon);
+                    return new PaymentMethod($paymentMethodId, $category->getTitle(), $method->getIcon() ?? '');
                 }
             }
         }
