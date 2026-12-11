@@ -58,6 +58,7 @@ class MerchantProxy implements MerchantProxyInterface
         foreach ($responseData['payment_options'] as $option) {
             foreach ($option['methods'] as $method) {
                 $method['category'] = $option['category'] ?? '';
+                $method['category_title'] = $option['title'] ?? '';
                 $paymentMethods[] = SeQuraPaymentMethod::fromArray($method);
             }
         }

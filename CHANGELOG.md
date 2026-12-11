@@ -3,6 +3,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/).
 
+# [v7.1.0](https://github.com/sequra/integration-core/tree/v7.1.0)
+## Added
+- Each `SeQuraPaymentMethod` carries the translated title of the payment option (category) it belongs to, for example "Paga Fraccionado" for pp3. Read it with `getCategoryTitle()`. `toArray()` has the new key `category_title`, and `fromArray()` reads it, with an empty string when the key is missing (for example payment methods stored before this version). The constructor has a new optional last argument `string $categoryTitle = ''`, so existing calls keep working. `getCategory()` and the `category` key are unchanged.
+- `OrderProxy::getListOfPaymentMethods()`, `MerchantProxy::getListOfPaymentMethods()` and `SeQuraPaymentMethodCategory::fromArray()` fill the category title from the `title` of the payment option that holds the method. The two proxies give an empty string when the payment option has no title.
+- Each entry of `SolicitationResponse::toArray()['availablePaymentMethods']` has the new key `category_title` with the method's category title.
+
 # [v7.0.1](https://github.com/sequra/integration-core/tree/v7.0.1)
 ## Changed
 - When `WebhookAPI` handles an approved order webhook, `OrderService::createOrder()` names the order's payment method after the title of the category that holds the method with the webhook's product code, for every product (for example "Paga Fraccionado" for pp3, pp6, pp9, spp and sp1, and "Paga Después" for i1). Before, only pp3, pp6 and pp9 used the category title and other products used the method title, so orders paid with sp1, i1 or any other product now carry a new name. The id is still the product code and the icon is still the method icon.

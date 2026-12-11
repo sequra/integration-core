@@ -66,6 +66,7 @@ class SolicitationResponse extends Response
                     'product' => $paymentMethod->getProduct(),
                     'title' => $paymentMethod->getTitle(),
                     'long_title' => $paymentMethod->getLongTitle(),
+                    'category_title' => $paymentMethod->getCategoryTitle(),
                     'starts_at' => $paymentMethod->getStartsAt()->getTimestamp(),
                     'ends_at' => $paymentMethod->getEndsAt()->getTimestamp(),
                     'campaign' => $paymentMethod->getCampaign(),

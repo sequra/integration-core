@@ -45,6 +45,11 @@ class SeQuraPaymentMethod
     protected $category;
 
     /**
+     * @var string Title of the payment method category.
+     */
+    protected $categoryTitle;
+
+    /**
      * @var string|null Payment method claim.
      */
     protected $claim;
@@ -104,6 +109,7 @@ class SeQuraPaymentMethod
      * @param string|null $costDescription
      * @param int|null $minAmount
      * @param int|null $maxAmount
+     * @param string $categoryTitle
      */
     public function __construct(
         string $product,
@@ -119,7 +125,8 @@ class SeQuraPaymentMethod
         ?string $icon = null,
         ?string $costDescription = null,
         ?int $minAmount = null,
-        ?int $maxAmount = null
+        ?int $maxAmount = null,
+        string $categoryTitle = ''
     ) {
         $this->product = $product;
         $this->title = $title;
@@ -135,6 +142,7 @@ class SeQuraPaymentMethod
         $this->costDescription = $costDescription;
         $this->minAmount = $minAmount;
         $this->maxAmount = $maxAmount;
+        $this->categoryTitle = $categoryTitle;
     }
 
     /**
@@ -209,6 +217,14 @@ class SeQuraPaymentMethod
     public function setCategory(string $category): void
     {
         $this->category = $category;
+    }
+
+    /**
+     * @return string
+     */
+    public function getCategoryTitle(): string
+    {
+        return $this->categoryTitle;
     }
 
     /**
@@ -367,6 +383,7 @@ class SeQuraPaymentMethod
             'title' => $this->title,
             'long_title' => $this->longTitle,
             'category' => $this->category,
+            'category_title' => $this->categoryTitle,
             'cost' => $this->cost->toArray(),
             'starts_at' => $this->startsAt->format('Y-m-d H:i:s'),
             'ends_at' => $this->endsAt->format('Y-m-d H:i:s'),
@@ -412,7 +429,8 @@ class SeQuraPaymentMethod
             $data['icon'] ?? null,
             $data['cost_description'] ?? null,
             $data['min_amount'] ?? null,
-            $data['max_amount'] ?? null
+            $data['max_amount'] ?? null,
+            $data['category_title'] ?? ''
         );
     }
 

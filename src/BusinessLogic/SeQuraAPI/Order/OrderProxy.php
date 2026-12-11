@@ -201,6 +201,7 @@ class OrderProxy implements OrderProxyInterface
         foreach ($responseData[self::PAYMENT_OPTIONS_KEY] as $option) {
             foreach ($option[self::METHODS_KEY] as $method) {
                 $method['category'] = $option['category'];
+                $method['category_title'] = $option['title'] ?? '';
                 $paymentMethods[] = SeQuraPaymentMethod::fromArray($method);
             }
         }

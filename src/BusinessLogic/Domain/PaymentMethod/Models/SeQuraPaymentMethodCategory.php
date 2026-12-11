@@ -118,6 +118,7 @@ class SeQuraPaymentMethodCategory
         $methods = [];
         foreach ($data['methods'] as $method) {
             $method['category'] = $data['category'];
+            $method['category_title'] = $data['title'];
             $methods[] = SeQuraPaymentMethod::fromArray($method);
         }
 
