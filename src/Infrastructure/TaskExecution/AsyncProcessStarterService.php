@@ -27,6 +27,10 @@ use Exception;
 class AsyncProcessStarterService extends Singleton implements AsyncProcessService
 {
     /**
+     * Length of the guids GuidProvider generates.
+     */
+    protected const MAX_GUID_LENGTH = 64;
+    /**
      * Singleton instance of this class.
      *
      * @var static
@@ -91,10 +95,14 @@ class AsyncProcessStarterService extends Singleton implements AsyncProcessServic
     /**
      * Runs a process with provided identifier.
      *
-     * @param string $guid Identifier of process.
+     * @param mixed $guid Identifier of process.
      */
     public function runProcess($guid): void
     {
+        if (!\is_string($guid) || \strlen($guid) > self::MAX_GUID_LENGTH) {
+            return;
+        }
+
         try {
             $filter = new QueryFilter();
             $filter->where('guid', '=', $guid);

@@ -8,6 +8,7 @@ use SeQura\Core\BusinessLogic\Bootstrap\Aspect\Aspect;
 use SeQura\Core\BusinessLogic\Domain\Connection\Exceptions\BadMerchantIdException;
 use SeQura\Core\BusinessLogic\Domain\Connection\Exceptions\WrongCredentialsException;
 use SeQura\Core\BusinessLogic\Domain\Order\Exceptions\OrderMerchantNotFoundException;
+use SeQura\Core\BusinessLogic\Domain\Order\Exceptions\OrderNotFoundAtSeQuraException;
 use SeQura\Core\BusinessLogic\Domain\Order\Exceptions\OrderNotFoundException;
 use SeQura\Core\BusinessLogic\Domain\Order\Exceptions\TranslatableOrderMerchantNotFoundException;
 use SeQura\Core\BusinessLogic\Domain\Order\Exceptions\TranslatableOrderNotFoundException;
@@ -33,6 +34,18 @@ class ErrorHandlingAspect implements Aspect
     {
         try {
             $response = \call_user_func_array($callee, $params);
+        } catch (OrderNotFoundAtSeQuraException $e) {
+            // A platform may expect it and send the update again under another reference.
+            Logger::logWarning(
+                $e->getMessage(),
+                'Core',
+                [
+                    new LogContextData('message', $e->getMessage()),
+                    new LogContextData('type', \get_class($e)),
+                ]
+            );
+
+            $response = TranslatableErrorResponse::fromError($e);
         } catch (BaseTranslatableException $e) {
             Logger::logError(
                 $e->getMessage(),

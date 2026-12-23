@@ -20,6 +20,7 @@ use SeQura\Core\BusinessLogic\Domain\Order\Exceptions\InvalidCartItemsException;
 use SeQura\Core\BusinessLogic\Domain\Order\Exceptions\InvalidOrderStateException;
 use SeQura\Core\BusinessLogic\Domain\Order\Exceptions\InvalidUrlException;
 use SeQura\Core\BusinessLogic\Domain\Order\Exceptions\OrderMerchantNotFoundException;
+use SeQura\Core\BusinessLogic\Domain\Order\Exceptions\OrderNotFoundAtSeQuraException;
 use SeQura\Core\BusinessLogic\Domain\Order\Exceptions\OrderNotFoundException;
 use SeQura\Core\BusinessLogic\Domain\Order\Exceptions\OrderUpdateRejectedException;
 use SeQura\Core\BusinessLogic\Domain\Order\Models\GetAvailablePaymentMethodsRequest;
@@ -592,15 +593,16 @@ class OrderService
 
     /**
      * Sends the order to SeQura and keeps it as SeQura now holds it. An increase SeQura refuses leaves the stored
-     * order as it was, with what the refused update totalled.
+     * order as it was, with what the refused update totalled, and so does an order SeQura does not know under its
+     * order reference (order_ref_1).
      *
      * @param SeQuraOrder $order
      *
      * @return void
      *
      * @throws OrderUpdateRejectedException
+     * @throws OrderNotFoundAtSeQuraException
      * @throws HttpApiInvalidUrlParameterException
-     * @throws HttpApiNotFoundException
      * @throws HttpRequestException
      * @throws Exception
      */
@@ -612,7 +614,7 @@ class OrderService
             // Ignore not found errors for cancellation actions because SeQura returns
             // not found response for on-hold to cancel transitions (immediate cancelations from checkout)
             if (!\in_array($order->getState(), [OrderRequestStates::CANCELLED, OrderRequestStates::ON_HOLD])) {
-                throw $exception;
+                throw new OrderNotFoundAtSeQuraException($exception);
             }
         } catch (HttpApiInvalidUrlParameterException $exception) {
             if (\stripos($exception->getMessage(), OrderUpdateRejectedException::UPSELL_REFUSAL) === false) {

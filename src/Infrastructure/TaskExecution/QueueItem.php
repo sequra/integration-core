@@ -472,7 +472,7 @@ class QueueItem extends Entity
                     json_encode(
                         array(
                             'Message' => $e->getMessage(),
-                            'SerializedTask' => $this->serializedTask,
+                            'SerializedTaskLength' => \strlen((string) $this->serializedTask),
                             'QueueItemId' => $this->getId(),
                         )
                     ),
@@ -486,7 +486,7 @@ class QueueItem extends Entity
                     json_encode(
                         array(
                             'Message' => 'Unable to deserialize queue item task',
-                            'SerializedTask' => $this->serializedTask,
+                            'SerializedTaskLength' => \strlen((string) $this->serializedTask),
                             'QueueItemId' => $this->getId(),
                         )
                     )
